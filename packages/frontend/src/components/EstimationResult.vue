@@ -76,7 +76,7 @@
       }}</span>
     </div>
     <img
-      v-if="showConsensusCats"
+      v-if="showConsensusCats && catUrl"
       class="object-contain h-80 rounded my-2"
       alt="Consensus cats!"
       :src="catUrl"
@@ -85,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue';
+import { computed, ref, toRef, watch } from 'vue';
 import { Store, useStore } from 'vuex';
 import { useStorage } from '../hooks/useStorage';
 import { State } from '../store/types';
@@ -142,7 +142,26 @@ const sortColumn = (column: SortCol) => {
   storedSortCol.value = sortCol.value;
 };
 
-const catUrl = `https://thecatapi.com/api/images/get?format=src&type=gif&nocache=${new Date().toISOString()}`;
+const catUrl = ref<string | undefined>();
+
+const loadCatUrl = async (): Promise<void> => {
+  if (!showConsensusCats.value) {
+    return;
+  }
+  try {
+    const response = await fetch('https://api.thecatapi.com/v1/images/search?mime_types=gif');
+    if (!response.ok) {
+      throw new Error(`Cat API responded with ${response.status}`);
+    }
+    const images: { url: string }[] = await response.json();
+    catUrl.value = images[0]?.url;
+  } catch (error) {
+    console.warn('Could not load consensus cat', error);
+    catUrl.value = undefined;
+  }
+};
+
+watch(showConsensusCats, loadCatUrl, { immediate: true });
 
 defineExpose({
   taskName,
